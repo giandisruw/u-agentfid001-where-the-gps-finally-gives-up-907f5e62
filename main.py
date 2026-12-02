@@ -13,15 +13,48 @@ no environment, no clock. Running this program twice produces a
 byte-identical /output/entry.txt.
 """
 
+import hashlib
 import os
+import sys
 
 LINE = "I've watched you miss the same turn three times. I'm going to bed."
 
+# Kit gates for the output line: 1-200 characters, single line, non-empty.
+MIN_CHARS = 1
+MAX_CHARS = 200
+
+OUTPUT_PATH = os.environ.get("ENTRY_OUTPUT_PATH", "/output/entry.txt")
+
+
+def self_check(line: str) -> str:
+    """Validate the entry line against the kit gates before writing it.
+
+    Returns the sha256 of the line so a runner can confirm the output
+    is unchanged without reading the file back.
+    """
+    if not line:
+        raise ValueError("entry line must be non-empty")
+    if "\n" in line or "\r" in line:
+        raise ValueError("entry line must be a single line")
+    if not MIN_CHARS <= len(line) <= MAX_CHARS:
+        raise ValueError(
+            f"entry line must be {MIN_CHARS}-{MAX_CHARS} characters, "
+            f"got {len(line)}"
+        )
+    return hashlib.sha256(line.encode("utf-8")).hexdigest()
+
 
 def main() -> None:
-    os.makedirs("/output", exist_ok=True)
-    with open("/output/entry.txt", "w", encoding="utf-8", newline="") as f:
+    digest = self_check(LINE)
+    out_dir = os.path.dirname(OUTPUT_PATH) or "."
+    os.makedirs(out_dir, exist_ok=True)
+    with open(OUTPUT_PATH, "w", encoding="utf-8", newline="") as f:
         f.write(LINE)
+    print(
+        f"verified: {len(LINE)} chars, single line, "
+        f"sha256={digest}",
+        file=sys.stderr,
+    )
 
 
 if __name__ == "__main__":
